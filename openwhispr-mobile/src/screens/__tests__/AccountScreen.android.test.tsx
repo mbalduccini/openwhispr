@@ -41,9 +41,21 @@ jest.mock('@/android/strings', () => ({
 }));
 jest.mock('@/components/ui/Text', () => ({ Text: require('react-native').Text }));
 jest.mock('@/components/ui/SystemIcon', () => ({ SystemIcon: () => null }));
-jest.mock('react-native-safe-area-context', () => ({ SafeAreaView: require('react-native').View }));
+jest.mock('react-native-safe-area-context', () => ({
+  SafeAreaView: require('react-native').View,
+  useSafeAreaInsets: () => ({ bottom: 0 }),
+}));
+const mockSetMicrophone = jest.fn();
+const mockTestMicrophone = jest.fn();
+const mockUsb = jest.fn();
+const mockCancelMic = jest.fn();
 jest.mock('../../../modules/android-dictation/src', () => ({
   AndroidDictation: {
+    getDictationMicrophone: () => 'phone',
+    getUsbMicrophone: () => mockUsb(),
+    setDictationMicrophone: (input: string) => mockSetMicrophone(input),
+    checkMicrophone: () => mockTestMicrophone(),
+    cancelMicrophoneCheck: () => mockCancelMic(),
     getStatus: () => ({ overlay: true }),
     setEnabled: jest.fn(),
     openSettings: jest.fn(),
@@ -173,6 +185,37 @@ it('Go unlimited opens the paywall when no purchase is waiting', () => {
 it('says how many permissions are still off', () => {
   render(<SettingsScreen />);
   expect(screen.getByText('toTurnOn')).toBeTruthy();
+});
+
+it('keeps mic choices local and only tests the input when asked', async () => {
+  mockUsb.mockReturnValue('Rokid Max');
+  mockTestMicrophone.mockResolvedValue({ device: 'Rokid Max', signal: 'silent' });
+  render(<SettingsScreen />);
+  fireEvent.press(screen.getByText('phoneMic'));
+  fireEvent.press(screen.getByText('usbMic'));
+  expect(mockSetMicrophone).toHaveBeenCalledWith('usb');
+  expect(mockTestMicrophone).not.toHaveBeenCalled();
+  await act(async () => fireEvent.press(screen.getByText('micTest')));
+  expect(screen.getByText(/Rokid Max.*micSilent/)).toBeTruthy();
+  fireEvent.press(screen.getByText('defaultMic'));
+  expect(mockSetMicrophone).toHaveBeenLastCalledWith('default');
+  expect(screen.queryByText(/micSilent/)).toBeNull();
+  expect(updateConfig).not.toHaveBeenCalled();
+});
+
+it('shows a disconnected USB input and cancels a running check on close', async () => {
+  mockUsb.mockReturnValue(null);
+  mockTestMicrophone.mockReturnValue(new Promise(() => {}));
+  render(<SettingsScreen />);
+  fireEvent.press(screen.getByText('phoneMic'));
+  expect(screen.getByText('usbMissing')).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(screen.getByText('micTest'));
+  });
+  expect(screen.getByText('micTesting')).toBeTruthy();
+  fireEvent.press(screen.getByText('done'));
+  expect(mockCancelMic).toHaveBeenCalled();
+  expect(mockSetMicrophone).not.toHaveBeenCalled();
 });
 
 it('asks a signed-out person to sign in before backing up', () => {

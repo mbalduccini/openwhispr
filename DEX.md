@@ -34,6 +34,18 @@ Install when dictation is idle. Android restarts the app during an update. Check
 
 After a second distinct build, `OpenWhispr-DeX-previous.apk` holds the prior output. To go back, use the same install command with that filename. Android can reject a lower version code, and a newer app may have changed its data format. Keep a separate known-good copy before testing major upgrades.
 
+## Dictation on DeX
+
+On Android 13 and later the bubble also supports document editors such as Word and QuickEdit+ that draw a canvas and expose a keyboard connection. Place the cursor in an editable document. The bubble checks the input session and display before it inserts text. Read-only views and password fields stay excluded.
+
+Choose the microphone at the top left of Home or under **Settings → Transcription → Microphone**. The choice is stored on this device and applies to the next dictation. Meetings still follow Android.
+
+- **Phone microphone** is the initial setting. It requests the built-in mic even with a USB display attached.
+- **USB microphone** requests the first connected USB input shown in the selector. If it is missing or Android routes to another input at startup, reconnect it or choose a different setting.
+- **Android default** leaves input selection to Android. This can select the glasses when using a USB display.
+
+Tap **Test microphone for 3 seconds** and speak. The test shows the routed device and checks its signal locally without writing a file or running a speech model. **Sound detected** means the peak reached the recording threshold. Try a short dictation in a blank note to check speech recognition and insertion.
+
 ## Clone on another machine
 
 These commands reproduce the remote names used below and download just the mobile project and its build support.

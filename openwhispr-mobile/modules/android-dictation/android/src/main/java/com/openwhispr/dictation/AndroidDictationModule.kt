@@ -26,6 +26,7 @@ class AndroidDictationModule : Module() {
   /** This instance's number since the process started (`m1`, `m2`, …), for the debug log. */
   private val instanceNumber = instances.incrementAndGet()
   private var recorder: WavRecorder? = null
+  private val microphoneCheck = MicrophoneCheck()
   private val sampleDecodes = ConcurrentHashMap<String, AtomicBoolean>()
   private val cloudAudioJobs = ConcurrentHashMap<String, AtomicBoolean>()
   private val tarExtractions = ConcurrentHashMap<String, AtomicBoolean>()
@@ -97,11 +98,13 @@ class AndroidDictationModule : Module() {
       DictationService.instance?.updateVisibility()
     }
     OnActivityEntersBackground {
+      microphoneCheck.cancel()
       DebugLog.event('I', "app", "background", "module" to "m$instanceNumber")
       DictationService.backgroundActivity()
       DictationService.instance?.updateVisibility()
     }
     OnDestroy {
+      microphoneCheck.cancel()
       DebugLog.event('I', "app", "module.destroyed", "module" to "m$instanceNumber", "state" to if (recorder != null) "recording" else "idle")
       android.os.Handler(android.os.Looper.getMainLooper()).post { navigationBar.detach(); themeFade.clear() }
       sampleDecodes.values.forEach { it.set(true) }
@@ -149,6 +152,23 @@ class AndroidDictationModule : Module() {
       event
     }
     Function("getMicrophoneOwner") { WavRecorder.holder?.owner }
+    Function("getDictationMicrophone") { DictationMicrophone.get(context).wire }
+    Function("setDictationMicrophone") { value: String -> DictationMicrophone.set(context, value) }
+    Function("getUsbMicrophone") {
+      runCatching { DictationMicrophone.USB.device(context)?.productName?.toString() }.getOrNull()
+    }
+    Function("cancelMicrophoneCheck") { microphoneCheck.cancel() }
+    AsyncFunction("checkMicrophone") { promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null || activity.isFinishing || activity.isDestroyed || !microphoneCheck.begin()) {
+        promise.reject("MICROPHONE", "Microphone check unavailable.", null)
+      } else {
+        Thread {
+          try { promise.resolve(microphoneCheck.run(activity)) }
+          catch (error: Exception) { promise.reject("MICROPHONE", error.message, error) }
+        }.start()
+      }
+    }.runOnQueue(Queues.MAIN)
     Function("getDebugInfo") {
       DebugLog.init(context)
       val power = context.getSystemService(PowerManager::class.java)
