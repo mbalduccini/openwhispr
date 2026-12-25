@@ -83,6 +83,34 @@ public class InsertionSmoke extends Instrumentation {
       check(capture().equals(""), "Password field exposed a selection");
       check(!insert("must not appear"), "Password field accepted insertion");
       passed("password field is excluded");
+      if (android.os.Build.VERSION.SDK_INT >= 33) {
+        launch(new Intent().putExtra("document", "Before after").putExtra("start", 7).putExtra("end", 7));
+        check(capture().equals(""), "Unexpected document selection");
+        check(insert("hello "), "Custom editor rejected insertion");
+        check("Before hello after".equals(text("document test field")), "Custom editor lost surrounding text");
+        passed("custom editor takes keyboard input at the caret");
+
+        launch(new Intent().putExtra("document", "one two three").putExtra("start", 4).putExtra("end", 7));
+        check(hasSelection() && capture().equals("two"), "Custom editor selection wasn't captured");
+        check(insert("second"), "Custom editor selection replacement failed");
+        check("one second three".equals(text("document test field")), "Incorrect document replacement");
+        passed("custom editor selection is offered and replaced");
+
+        launch(new Intent().putExtra("document", "same"));
+        capture();
+        launch(new Intent().putExtra("document", "same").putExtra("second", true));
+        check(!insert("wrong document"), "Stale dictation went into a different document");
+        check("same".equals(text("other document test field")), "Other document was modified");
+        passed("custom editors with identical keyboard metadata remain distinct");
+
+        for (String flag : new String[] {"nodePassword", "imePassword"}) {
+          field("", 0, 0, false);
+          launch(new Intent().putExtra("document", "test").putExtra("start", 0).putExtra("end", 4).putExtra(flag, true));
+          check(!hasSelection() && capture().equals(""), flag + " exposed selected text");
+          check(!insert("unsafe"), flag + " accepted insertion");
+          passed("custom editor respects " + flag);
+        }
+      }
       if (display != Display.DEFAULT_DISPLAY) {
         field("Original", 0, 8, false);
         check(capture().equals("Original"), "No selection on the secondary display");
@@ -157,18 +185,27 @@ public class InsertionSmoke extends Instrumentation {
     if (error.get() != null) throw new Exception(error.get());
     return result.get();
   }
-  private String text() {
+  private boolean hasSelection() {
+    AtomicReference<Boolean> result = new AtomicReference<>();
+    runOnMainSync(() -> {
+      try { result.set((Boolean) service.getClass().getMethod("hasSelection").invoke(service)); }
+      catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+    });
+    return result.get();
+  }
+  private String text() { return text("primary test field"); }
+  private String text(String description) {
     AccessibilityNodeInfo root = ui.getRootInActiveWindow();
     check(root != null, "No active window");
-    try { return findText(root); } finally { root.recycle(); }
+    try { return findText(root, description); } finally { root.recycle(); }
   }
-  private String findText(AccessibilityNodeInfo node) {
-    if ("primary test field".contentEquals(node.getContentDescription() == null ? "" : node.getContentDescription()))
+  private String findText(AccessibilityNodeInfo node, String description) {
+    if (description.contentEquals(node.getContentDescription() == null ? "" : node.getContentDescription()))
       return node.getText() == null ? "" : node.getText().toString();
     for (int i = 0; i < node.getChildCount(); i++) {
       AccessibilityNodeInfo child = node.getChild(i);
       if (child == null) continue;
-      try { String result = findText(child); if (result != null) return result; }
+      try { String result = findText(child, description); if (result != null) return result; }
       finally { child.recycle(); }
     }
     return null;

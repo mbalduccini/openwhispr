@@ -4,7 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
-import android.view.View;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -13,6 +13,24 @@ import android.widget.TextView;
 public class FixtureActivity extends Activity {
   private EditText primary;
   private EditText secondary;
+  private CanvasEditor canvas;
+  private CanvasEditor otherCanvas;
+
+  // Like a document canvas, these have a real input connection but no editable accessibility
+  // node. Both deliberately have NO_ID and identical EditorInfo. Test text stays observable.
+  private class CanvasEditor extends EditText {
+    boolean passwordNode;
+    CanvasEditor() { super(FixtureActivity.this); }
+    @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+      super.onInitializeAccessibilityNodeInfo(info);
+      info.setClassName("android.view.View");
+      info.setEditable(false);
+      info.setInputType(InputType.TYPE_NULL);
+      info.setPassword(passwordNode);
+      info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_TEXT);
+      info.removeAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_PASTE);
+    }
+  }
   @Override public void onCreate(Bundle state) {
     super.onCreate(state);
     LinearLayout layout = new LinearLayout(this);
@@ -30,6 +48,12 @@ public class FixtureActivity extends Activity {
     secondary.setHint("Another message");
     layout.addView(primary);
     layout.addView(secondary);
+    canvas = new CanvasEditor();
+    canvas.setContentDescription("document test field");
+    otherCanvas = new CanvasEditor();
+    otherCanvas.setContentDescription("other document test field");
+    layout.addView(canvas);
+    layout.addView(otherCanvas);
     setContentView(layout);
     apply(getIntent());
   }
@@ -43,5 +67,15 @@ public class FixtureActivity extends Activity {
       primary.setSelection(intent.getIntExtra("start", primary.length()), intent.getIntExtra("end", primary.length()));
     }
     if (intent.getBooleanExtra("other", false)) secondary.requestFocus();
+    if (intent.hasExtra("document")) {
+      CanvasEditor view = intent.getBooleanExtra("second", false) ? otherCanvas : canvas;
+      view.passwordNode = intent.getBooleanExtra("nodePassword", false);
+      view.setInputType(InputType.TYPE_CLASS_TEXT | (intent.getBooleanExtra("imePassword", false)
+        ? InputType.TYPE_TEXT_VARIATION_PASSWORD : InputType.TYPE_TEXT_FLAG_MULTI_LINE));
+      view.setText(intent.getStringExtra("document"));
+      view.requestFocus();
+      view.setSelection(intent.getIntExtra("start", view.length()), intent.getIntExtra("end", view.length()));
+      view.sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED);
+    }
   }
 }

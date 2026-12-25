@@ -22,17 +22,17 @@ internal data class EditorSnapshot(val pkg: String, val key: Int, val field: Fie
  */
 @RequiresApi(33)
 internal object ServiceTyping {
-  /** Notifies [onChanged] whenever input starts or ends in an editor, even when window events are suppressed. */
-  fun createInputMethod(service: AccessibilityService, onChanged: () -> Unit): InputMethod =
+  /** Only a restart continues the same input session. */
+  fun createInputMethod(service: AccessibilityService, onChanged: (restarting: Boolean) -> Unit): InputMethod =
     object : InputMethod(service) {
       override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        onChanged()
+        onChanged(restarting)
       }
 
       override fun onFinishInput() {
         super.onFinishInput()
-        onChanged()
+        onChanged(false)
       }
     }
 
@@ -52,19 +52,20 @@ internal object ServiceTyping {
   }
 
   /** Reads the surrounding text and selection of the active external editor, or null when unavailable. */
-  fun readEditor(service: AccessibilityService, ownPackage: String): EditorSnapshot? {
-    val editor = focusedEditor(service, ownPackage) ?: return null
+  fun readEditor(service: AccessibilityService, editor: FocusedEditor): EditorSnapshot? {
+    if (focusedEditor(service, service.packageName) != editor) return null
     val connection = runCatching { service.inputMethod?.currentInputConnection }.getOrNull() ?: return null
     val around = runCatching { connection.getSurroundingText(READ_CHARS, READ_CHARS, 0) }.getOrNull() ?: return null
     val text = around.text?.toString() ?: return null
-    val start = around.selectionStart.coerceIn(0, text.length)
-    val end = around.selectionEnd.coerceIn(start, text.length)
+    val start = minOf(around.selectionStart, around.selectionEnd)
+    val end = maxOf(around.selectionStart, around.selectionEnd)
+    if (start < 0 || end > text.length) return null
     return EditorSnapshot(editor.pkg, editor.key, Field(text, start, end), around.offset)
   }
 
   /** Whether the active external editor currently has text selected (for the hold menu's Edit selection). */
-  fun hasSelection(service: AccessibilityService, ownPackage: String): Boolean =
-    readEditor(service, ownPackage)?.field?.let { it.end > it.start && it.start >= 0 } == true
+  fun hasSelection(service: AccessibilityService, editor: FocusedEditor): Boolean =
+    readEditor(service, editor)?.field?.let { it.end > it.start } == true
 
   /**
    * Types [words] into an editor-only target ([pkg] and [key]) after re-checking its caret against [field],
@@ -83,8 +84,9 @@ internal object ServiceTyping {
     val connection = runCatching { service.inputMethod?.currentInputConnection }.getOrNull() ?: return 0
     val around = runCatching { connection.getSurroundingText(CHECK_CHARS, CHECK_CHARS, 0) }.getOrNull() ?: return 0
     val text = around.text?.toString() ?: return 0
-    val selStart = around.selectionStart.coerceIn(0, text.length)
-    val selEnd = around.selectionEnd.coerceIn(selStart, text.length)
+    val selStart = minOf(around.selectionStart, around.selectionEnd)
+    val selEnd = maxOf(around.selectionStart, around.selectionEnd)
+    if (selStart < 0 || selEnd > text.length) return 0
     if (!InsertionPlan.sameCaret(field, text.substring(0, selStart), text.substring(selStart, selEnd))) return 0
     var typed = 0
     runCatching {
@@ -95,9 +97,9 @@ internal object ServiceTyping {
   }
 
   /** Collapses an Edit selection highlight to its end unless the user already moved the cursor or switched fields. */
-  fun settleHighlight(service: AccessibilityService, pkg: String, key: Int, start: Int, end: Int) {
-    val snapshot = readEditor(service, service.packageName) ?: return
-    if (snapshot.pkg != pkg || snapshot.key != key || snapshot.offset < 0) return
+  fun settleHighlight(service: AccessibilityService, editor: FocusedEditor, start: Int, end: Int) {
+    val snapshot = readEditor(service, editor) ?: return
+    if (snapshot.offset < 0) return
     val docStart = snapshot.offset + snapshot.field.start
     val docEnd = snapshot.offset + snapshot.field.end
     if (docStart != start || docEnd != end) return
