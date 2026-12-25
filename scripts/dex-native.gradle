@@ -1,0 +1,20 @@
+// Ninja otherwise sizes its build from every CPU, independently of Gradle workers.
+// Scope these pools to this invocation. Other apps share the same Android SDK.
+gradle.beforeProject { project ->
+    ['com.android.application', 'com.android.library'].each { plugin ->
+        project.pluginManager.withPlugin(plugin) {
+            project.androidComponents.finalizeDsl { android ->
+                // Some modules otherwise try the SDK's legacy ndk-bundle directory.
+                android.ndkPath = System.getenv('ANDROID_NDK_HOME')
+                android.ndkVersion = '27.1.12297006'
+                if (android.externalNativeBuild.cmake.path != null) {
+                    android.defaultConfig.externalNativeBuild.cmake.arguments(
+                        '-DCMAKE_JOB_POOLS=dex_compile=6;dex_link=1',
+                        '-DCMAKE_JOB_POOL_COMPILE=dex_compile',
+                        '-DCMAKE_JOB_POOL_LINK=dex_link'
+                    )
+                }
+            }
+        }
+    }
+}
