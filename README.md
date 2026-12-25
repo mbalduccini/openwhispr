@@ -1,3 +1,5 @@
+**Samsung DeX build** · On the `dex` branch, run `bash build-dex.sh` from this directory. See the [Android build and update guide](DEX.md) for prerequisites, installation and rollback.
+
 <p align="center">
   <img src="src/assets/logo.svg" alt="OpenWhispr" width="120" />
 </p>
