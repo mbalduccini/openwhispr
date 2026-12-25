@@ -1,4 +1,6 @@
-**Samsung DeX build** · On the `dex` branch, run `bash build-dex.sh` from this directory. See the [Android build and update guide](DEX.md) for prerequisites, installation and rollback.
+**Samsung DeX** · [Download the latest ARM64 Android APK](https://github.com/mbalduccini/openwhispr/releases/latest/download/OpenWhispr-DeX.apk) · [Release notes and SHA-256](https://github.com/mbalduccini/openwhispr/releases/latest)
+
+This unofficial build uses a shared debug signing key. Verify the checksum before installing. To build locally, run `bash build-dex.sh` on the `dex` branch. See the [Android guide](DEX.md) for installation, updates and rollback.
 
 <p align="center">
   <img src="src/assets/logo.svg" alt="OpenWhispr" width="120" />
