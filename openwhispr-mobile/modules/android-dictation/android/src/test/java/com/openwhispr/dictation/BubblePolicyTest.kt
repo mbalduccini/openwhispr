@@ -29,6 +29,17 @@ class BubblePolicyTest {
     assertEquals(670, BubblePolicy.keyboardTop(top = 670, bottom = 1080, screenHeight = 1080))
   }
 
+  @Test fun phonePositionStaysPutAsTheFloatingToolbarAppearsAndDisappearsAfterUndocking() {
+    // Fold5 landscape. The same text field stays focused while the toolbar moves into place.
+    val toolbar = listOf(null, 328 to 474, 140 to 286, null, 135 to 281, null, 135 to 281)
+    fun position(bounds: Pair<Int, Int>?): Int {
+      val keyboard = bounds?.let { BubblePolicy.keyboardTop(it.first, it.second, 904) }
+      return BubblePolicy.bubbleTop(null, keyboard, 904, 147, 42, 126) - 36
+    }
+    assertEquals(listOf(378), toolbar.map(::position).distinct())
+    assertEquals(335, position(560 to 904))
+  }
+
   @Test fun followsFocusAcrossDisplaysOnlyBetweenGesturesAndDictations() {
     assertEquals(41, BubblePolicy.overlayDisplay(0, 41, busy = false, touching = false))
     assertEquals(41, BubblePolicy.overlayDisplay(41, 0, busy = true, touching = false))

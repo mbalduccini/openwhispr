@@ -250,13 +250,13 @@ class DictationService : Service() {
                display: Int = Display.DEFAULT_DISPLAY) {
     val nextDisplay = if (value) display else Display.DEFAULT_DISPLAY
     val displayChanged = nextDisplay != editorDisplay
-    val top = when {
-      keyboard == null -> null
-      display == Display.DEFAULT_DISPLAY -> keyboard.top
-      else -> displays.getDisplay(display)?.let { external ->
-        val context = if (displayId == display) windowContext else createDisplayContext(external)
-        BubblePolicy.keyboardTop(keyboard.top, keyboard.bottom, context.resources.displayMetrics.heightPixels)
+    val top = keyboard?.let {
+      val metrics = when (display) {
+        Display.DEFAULT_DISPLAY -> resources.displayMetrics
+        displayId -> windowContext.resources.displayMetrics
+        else -> displays.getDisplay(display)?.let { createDisplayContext(it).resources.displayMetrics }
       }
+      metrics?.let { BubblePolicy.keyboardTop(keyboard.top, keyboard.bottom, it.heightPixels) }
     }
     // Focusing a field (another one, or one after none) wakes a shrunk bubble; typing in it doesn't.
     val focused = value && (!typing || field != focusedField || displayChanged)
