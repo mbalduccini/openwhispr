@@ -96,6 +96,7 @@ class AndroidDictationModule : Module() {
       DictationService.foregroundActivity(appContext.currentActivity)
       DictationService.instance?.unhide()
       DictationService.instance?.updateVisibility()
+      DictationService.pendingOpen?.let { sendEvent(it, emptyMap<String, Any>()) }
     }
     OnActivityEntersBackground {
       microphoneCheck.cancel()

@@ -36,6 +36,8 @@ After a second distinct build, `OpenWhispr-DeX-previous.apk` holds the prior out
 
 ## Dictation on DeX
 
+Long-press the bubble and select **Settings** to open OpenWhispr on the display where you pressed it. If its window was on the other display, Android moves that window. The bubble also requests its own display when opening the dictionary or a saved result. Android controls which displays accept activities.
+
 On Android 13 and later the bubble also supports document editors such as Word and QuickEdit+ that draw a canvas and expose a keyboard connection. Place the cursor in an editable document. The bubble checks the input session and display before it inserts text. Read-only views and password fields stay excluded.
 
 Choose the microphone at the top left of Home or under **Settings → Transcription → Microphone**. The choice is stored on this device and applies to the next dictation. Meetings still follow Android.
