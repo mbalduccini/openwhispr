@@ -143,7 +143,8 @@ object BubblePolicy {
   fun checkEditor(secondary: Boolean, hardwareKeyboard: Boolean, imeVisible: Boolean) =
     secondary || hardwareKeyboard || imeVisible
 
-  /** A floating keyboard or a narrow IME toolbar in desktop mode isn't the screen's lower edge. */
+  /** A floating toolbar can disappear from accessibility when the bubble covers it.
+   * Only a docked keyboard should constrain placement, including after returning to the phone. */
   fun keyboardTop(top: Int, bottom: Int, screenHeight: Int): Int? =
     top.takeIf { it > 0 && it < screenHeight && bottom >= screenHeight }
 
