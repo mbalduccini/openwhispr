@@ -250,8 +250,23 @@ class BubblePolicyTest {
 
   private fun layer(
     current: OverlayLayer = OverlayLayer.APP, accessibility: Boolean = true, locked: Boolean = false,
-    systemField: Boolean = false, busy: Boolean = false, touching: Boolean = false,
-  ) = BubblePolicy.overlayLayer(current, accessibility, locked, systemField, busy, touching)
+    systemField: Boolean = false, busy: Boolean = false, touching: Boolean = false, presentation: Boolean = false,
+  ) = BubblePolicy.overlayLayer(current, accessibility, locked, systemField, busy, touching, presentation)
+
+  @Test fun presentationEditorRequiresTheConnectedServiceAndAnUnlockedScreen() {
+    assertEquals(OverlayLayer.ABOVE_SHADE, layer(presentation = true))
+    assertEquals(OverlayLayer.APP, layer(presentation = true, locked = true))
+    assertEquals(OverlayLayer.APP, layer(presentation = true, accessibility = false))
+    assertEquals(OverlayLayer.APP, layer(current = OverlayLayer.ABOVE_SHADE, presentation = true, locked = true, busy = true))
+    assertEquals(OverlayLayer.APP, layer(current = OverlayLayer.ABOVE_SHADE, presentation = false))
+  }
+
+  @Test fun presentationLayerChangesWaitForTheEndOfAGestureOrDictation() {
+    assertEquals(OverlayLayer.APP, layer(presentation = true, touching = true))
+    assertEquals(OverlayLayer.APP, layer(presentation = true, busy = true))
+    assertEquals(OverlayLayer.ABOVE_SHADE, layer(current = OverlayLayer.ABOVE_SHADE, touching = true))
+    assertEquals(OverlayLayer.ABOVE_SHADE, layer(current = OverlayLayer.ABOVE_SHADE, busy = true))
+  }
 
   @Test fun goesAboveTheShadeOnlyForATextBoxInASystemWindow() {
     assertEquals(OverlayLayer.ABOVE_SHADE, layer(systemField = true))

@@ -100,6 +100,7 @@ class DictationService : Service() {
   private var searchField = false
   /** The focused text box is in a system window: a notification's Reply box in the pulled-down shade. */
   private var systemField = false
+  private var appField = false
   private var focusedField: Int? = null
 
   private var state = BubbleState.READY
@@ -247,7 +248,7 @@ class DictationService : Service() {
 
   /** Called by the accessibility service when a text box gains or loses focus, or the keyboard moves. */
   fun onTyping(value: Boolean, keyboard: Rect?, field: Int? = null, search: Boolean = false, system: Boolean = false,
-               display: Int = Display.DEFAULT_DISPLAY) {
+               display: Int = Display.DEFAULT_DISPLAY, appFocused: Boolean = false) {
     val nextDisplay = if (value) display else Display.DEFAULT_DISPLAY
     val displayChanged = nextDisplay != editorDisplay
     val top = keyboard?.let {
@@ -284,6 +285,7 @@ class DictationService : Service() {
     if (menu != null && changed && !keepMenu) closeMenu()
     typing = value; keyboardTop = top; focusedField = if (value) field else null; searchField = value && search
     systemField = value && system
+    appField = value && appFocused && !system
     editorDisplay = nextDisplay
     // The menu kept open stays where the finger is; closing it places the bubble again.
     if (displayId == editorDisplay && (state == BubbleState.READY || keyTakeResting) && !dragging && !keepMenu) place()
@@ -375,6 +377,7 @@ class DictationService : Service() {
   }
   private fun bindWindows(context: Context, id: Int) {
     displayId = id
+    refusedOverlay = null
     windows = context.getSystemService(WINDOW_SERVICE) as WindowManager
     overlays = OverlayWindows(windows)
     tab = StatusTab(context, overlays, font).also { it.opacity = BubblePolicy.tabAlpha(appearance.alpha) }
@@ -428,16 +431,33 @@ class DictationService : Service() {
     }
   }
 
-  /**
-   * Puts the bubble's windows above the notification shade while a Reply box in the shade has focus,
-   * and back in the app layer afterwards (BubblePolicy.overlayLayer).
-   */
+  // A rejected token must not cause a detach/reattach loop on every accessibility event.
+  private var refusedOverlay: InsertionService? = null
+
   private fun syncLayer() {
     val accessibility = InsertionService.instance
     val locked = !power.isInteractive || keyguard.isKeyguardLocked
+    val external = if (Build.VERSION.SDK_INT >= 31 && displayId != Display.DEFAULT_DISPLAY &&
+        displayId == editorDisplay && appField) displays.getDisplay(displayId) else null
+    val presentation = external != null && external.isValid &&
+      external.flags and (Display.FLAG_PRESENTATION or Display.FLAG_PRIVATE) == Display.FLAG_PRESENTATION
     val next = BubblePolicy.overlayLayer(overlays.layer, accessibility != null, locked,
-      displayId == Display.DEFAULT_DISPLAY && typing && systemField, busy, touched || dragging)
-    if (next != overlays.layer) overlays.moveTo(next, accessibility?.overlayWindows)
+      displayId == Display.DEFAULT_DISPLAY && typing && systemField, busy, touched || dragging, presentation)
+    if (next == overlays.layer) return
+    if (next == OverlayLayer.APP) {
+      overlays.moveTo(next, null)
+    } else if (accessibility != null && displayId == Display.DEFAULT_DISPLAY) {
+      overlays.moveTo(next, accessibility.overlayWindows)
+    } else if (Build.VERSION.SDK_INT >= 31 && accessibility != null && external != null && accessibility !== refusedOverlay) {
+      // A phone dialog can hide app overlays on every display. Attach the dictation control to
+      // the external editor's display through the connected text insertion service.
+      val manager = runCatching {
+        accessibility.createWindowContext(external, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, null)
+          .getSystemService(WindowManager::class.java)
+      }.getOrNull()
+      overlays.moveTo(next, manager)
+      if (overlays.layer != next) refusedOverlay = accessibility
+    }
   }
   private val layerCheck = Runnable { syncLayer() }
   /** Never moved mid-callback: a move removes and re-adds the window that may be handling a touch. */

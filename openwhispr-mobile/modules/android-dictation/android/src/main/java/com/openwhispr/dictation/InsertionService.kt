@@ -133,7 +133,7 @@ class InsertionService : AccessibilityService() {
   }
   private val typingCheck = Runnable { refreshTyping() }
   private var editorFallbackLogged: Int? = null
-  private data class InputWindows(val displayId: Int, val keyboard: Rect?)
+  private data class InputWindows(val displayId: Int, val keyboard: Rect?, val appFocused: Boolean)
 
   /** getWindows() sees only the default display. Use the window with input focus, never the
    * location of the IME, which may be on a different display or absent entirely. */
@@ -147,8 +147,12 @@ class InsertionService : AccessibilityService() {
       // A sensitive editor can hide its window. On a single display its IME is unambiguous.
       if (index != null) all.keyAt(index) else if (all.size == 1) all.keyAt(0) else return null
     }
-    val keyboard = (all?.get(displayId) ?: windows).firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
-    InputWindows(displayId, keyboard?.let { Rect().also(it::getBoundsInScreen) })
+    val onDisplay = all?.get(displayId) ?: windows
+    val keyboard = onDisplay.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    val appFocused = onDisplay.any {
+      it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isFocused && it.isActive
+    }
+    InputWindows(displayId, keyboard?.let { Rect().also(it::getBoundsInScreen) }, appFocused)
   }.getOrNull()
 
   private fun hardwareKeyboard(): Boolean = resources.configuration.let {
@@ -170,7 +174,7 @@ class InsertionService : AccessibilityService() {
           editorFallbackLogged = editor.key
           DebugLog.event('I', "ins", "editor_fallback", "pkg" to editor.pkg, "search" to editor.search)
         }
-        service.onTyping(true, input.keyboard, editor.key, editor.search, false, input.displayId)
+        service.onTyping(true, input.keyboard, editor.key, editor.search, false, input.displayId, input.appFocused)
         return
       }
     }
@@ -181,7 +185,7 @@ class InsertionService : AccessibilityService() {
     val search = typing && runCatching { searchField(field!!) }.getOrDefault(false)
     val system = typing && runCatching { inSystemWindow(field!!) }.getOrDefault(false)
     field?.recycle()
-    service.onTyping(typing, input.keyboard, key, search, system, input.displayId)
+    service.onTyping(typing, input.keyboard, key, search, system, input.displayId, input.appFocused)
   }
 
   private fun AccessibilityNodeInfo.onDisplay(id: Int): Boolean {

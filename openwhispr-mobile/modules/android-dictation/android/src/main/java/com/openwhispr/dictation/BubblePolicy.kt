@@ -94,9 +94,8 @@ object BubblePolicy {
   }
 
   /**
-   * The bubble goes above the notification shade only while someone types in a text box that lives
-   * in a system window (a notification's inline Reply in the pulled-down shade), which Android draws
-   * over every app overlay. Everywhere else it stays in the app layer, as it always has. A dictation
+   * Use the accessibility service for inline Reply on the phone and for an active editor on a
+   * public presentation display. Each display needs its own window manager and token. A dictation
    * in flight keeps the layer it started in, so its Stop and ✕ never slip under the shade, and a
    * window never changes layer under a finger (a drag, a hold, a tap in progress). With the screen
    * off or locked it is always the app layer: the accessibility layer draws over the lock screen.
@@ -108,11 +107,13 @@ object BubblePolicy {
     typingInSystemWindow: Boolean,
     busy: Boolean,
     touching: Boolean,
+    presentationEditor: Boolean = false,
   ): OverlayLayer = when {
     !accessibilityOn || locked -> OverlayLayer.APP
     touching -> current
     typingInSystemWindow -> OverlayLayer.ABOVE_SHADE
     busy -> current
+    presentationEditor -> OverlayLayer.ABOVE_SHADE
     else -> OverlayLayer.APP
   }
 
