@@ -78,6 +78,17 @@ export default function SettingsScreen() {
   const assistantOn = assistantSwitchOn && !assistantOffByWorkspace;
   const { status, offCount, refresh } = usePermissions();
   const [switching, setSwitching] = useState(false);
+  const [shortcut, setShortcut] = useState(
+    () => AndroidDictation?.getDictationShortcut?.() ?? null,
+  );
+  const configureShortcut = async () => {
+    if (!AndroidDictation?.configureDictationShortcut) return;
+    try {
+      setShortcut(await AndroidDictation.configureDictationShortcut());
+    } catch {
+      showToast(t('shortcutUnavailable'), 'error');
+    }
+  };
   const signedIn = !requiresRealAccount(user);
   const bubbleSize = config?.androidBubbleSize ?? 64;
 
@@ -251,6 +262,26 @@ export default function SettingsScreen() {
             },
           }}
         />
+        {AndroidDictation?.configureDictationShortcut && (
+          <ListRow
+            icon="Keyboard"
+            title={t('dictationShortcut')}
+            value={shortcut ? undefined : t('off')}
+            subtitle={
+              shortcut ? (
+                <View>
+                  <Text style={[settings.subtitle, { color: settings.accent }]}>{shortcut}</Text>
+                  {(!status?.accessibility || !bubbleOn) && (
+                    <Text style={settings.subtitle}>
+                      {t(!status?.accessibility ? 'shortcutNeedsAccess' : 'shortcutNeedsBubble')}
+                    </Text>
+                  )}
+                </View>
+              ) : undefined
+            }
+            onPress={configureShortcut}
+          />
+        )}
         <ListRow
           icon="SlidersHorizontal"
           title={t('sizeLook')}

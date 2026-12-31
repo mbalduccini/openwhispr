@@ -36,6 +36,18 @@ After a second distinct build, `OpenWhispr-DeX-previous.apk` holds the prior out
 
 ## Dictation on DeX
 
+### Keyboard shortcut
+
+Open **Settings → Bubble → Dictation shortcut**. Choose **Save** for **Ctrl + Alt + D**, or press your preferred combination on a physical keyboard and save it. The shortcut starts off. To change it or choose **Turn off**, open the same setting again.
+
+Use Ctrl, Alt or Meta with a letter, digit or Space. You can add Shift. F1 through F12 also work on their own. Choose a combination that Android and your apps leave available.
+
+With the bubble visible in an editor, press once to start recording and again to stop and insert. Holding the keys down counts as one press. You can also start with a tap and stop with the keyboard, or the reverse. Meeting recordings use their own controls.
+
+The shortcut requires OpenWhispr’s accessibility service. With the shortcut enabled and the bubble visible, Android sends key events to this service. It compares them on the device and saves only the chosen shortcut. A match takes precedence over the editor’s own shortcut. Other keys pass through.
+
+### Bubble and microphone
+
 Long-press the bubble and select **Settings** to open OpenWhispr on the display where you pressed it. If its window was on the other display, Android moves that window. The bubble also requests its own display when opening the dictionary or a saved result. Android controls which displays accept activities.
 
 On Android 13 and later the bubble also supports document editors such as Word and QuickEdit+ that draw a canvas and expose a keyboard connection. Place the cursor in an editable document. The bubble checks the input session and display before it inserts text. Read-only views and password fields stay excluded.

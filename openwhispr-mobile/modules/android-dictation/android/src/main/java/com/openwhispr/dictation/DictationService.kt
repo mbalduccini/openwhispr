@@ -387,6 +387,8 @@ class DictationService : Service() {
     if (!visible && dragging) endDrag()
     if (!visible) { closeMenu(); if (tab.showing) tab.hide(false); learnedTab?.hide(false) }
     root?.visibility = if (visible) View.VISIBLE else View.GONE
+    // A status tab can outlive its editor. In that case release the keyboard filter too.
+    InsertionService.instance?.onShortcutAvailability(visible && root != null && shortcutActionAvailable())
   }
   private fun bindWindows(context: Context, id: Int) {
     displayId = id
@@ -951,6 +953,30 @@ class DictationService : Service() {
     val at = IntArray(2); bubble.getLocationOnScreen(at)
     return event.rawX >= at[0] && event.rawX <= at[0] + bubble.width && event.rawY >= at[1] && event.rawY <= at[1] + bubble.height
   }
+  private fun shortcutActionAvailable() =
+    state == BubbleState.LISTENING || (canStartGesture() && typing && displayId == editorDisplay)
+
+  internal fun canUseShortcut(): Boolean {
+    val view = root ?: return false
+    // A desktop display can stay on while the built-in panel sleeps.
+    if (!view.isShown || view.display?.state != Display.STATE_ON || keyguard.isKeyguardLocked) return false
+    if (hidden || stopping || touched || dragging || cancelTouch || menu != null) return false
+    return shortcutActionAvailable()
+  }
+
+  internal fun toggleFromShortcut(insertion: InsertionService) {
+    if (!canUseShortcut()) return
+    if (state == BubbleState.LISTENING) {
+      finish(false)
+      return
+    }
+    // A focus event may still be waiting for its debounce timer. Never start on stale focus.
+    insertion.refreshTyping()
+    if (!canUseShortcut() || !typing || editorDisplay != displayId) return
+    hideHint()
+    tapToDictate()
+  }
+
   /** A tap clears whatever the tab offered and dictates. */
   private fun tapToDictate() {
     if (state == BubbleState.RETRY) dismiss()
@@ -1297,6 +1323,7 @@ class DictationService : Service() {
     layout = null; targetLayout = null
   }
   override fun onDestroy() {
+    InsertionService.instance?.onShortcutAvailability(false)
     displays.unregisterDisplayListener(displayChanges)
     handler.removeCallbacksAndMessages(null); pcm?.end(false); pcm = null; recorder?.close(); recorder = null
     removeWindows()

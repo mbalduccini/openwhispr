@@ -190,6 +190,8 @@ interface NativeDictation {
   setMeetingRun?(run: string | null): void;
   /** Who holds the microphone, or null when it's free. */
   getMicrophoneOwner?(): MicrophoneOwner | null;
+  getDictationShortcut?(): string | null;
+  configureDictationShortcut?(): Promise<string | null>;
   getDictationMicrophone?(): DictationMicrophone;
   setDictationMicrophone?(choice: DictationMicrophone): void;
   getUsbMicrophone?(): string | null;

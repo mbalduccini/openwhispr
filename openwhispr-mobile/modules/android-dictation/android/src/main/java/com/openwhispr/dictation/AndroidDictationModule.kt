@@ -26,6 +26,7 @@ class AndroidDictationModule : Module() {
   /** This instance's number since the process started (`m1`, `m2`, …), for the debug log. */
   private val instanceNumber = instances.incrementAndGet()
   private var recorder: WavRecorder? = null
+  private var shortcutDialog: androidx.appcompat.app.AlertDialog? = null
   private val microphoneCheck = MicrophoneCheck()
   private val sampleDecodes = ConcurrentHashMap<String, AtomicBoolean>()
   private val cloudAudioJobs = ConcurrentHashMap<String, AtomicBoolean>()
@@ -99,6 +100,7 @@ class AndroidDictationModule : Module() {
       DictationService.pendingOpen?.let { sendEvent(it, emptyMap<String, Any>()) }
     }
     OnActivityEntersBackground {
+      shortcutDialog?.dismiss()
       microphoneCheck.cancel()
       DebugLog.event('I', "app", "background", "module" to "m$instanceNumber")
       DictationService.backgroundActivity()
@@ -107,7 +109,7 @@ class AndroidDictationModule : Module() {
     OnDestroy {
       microphoneCheck.cancel()
       DebugLog.event('I', "app", "module.destroyed", "module" to "m$instanceNumber", "state" to if (recorder != null) "recording" else "idle")
-      android.os.Handler(android.os.Looper.getMainLooper()).post { navigationBar.detach(); themeFade.clear() }
+      android.os.Handler(android.os.Looper.getMainLooper()).post { shortcutDialog?.dismiss(); navigationBar.detach(); themeFade.clear() }
       sampleDecodes.values.forEach { it.set(true) }
       sampleDecodes.clear()
       cloudAudioJobs.values.forEach { it.set(true) }
@@ -153,6 +155,18 @@ class AndroidDictationModule : Module() {
       event
     }
     Function("getMicrophoneOwner") { WavRecorder.holder?.owner }
+    Function("getDictationShortcut") { DictationShortcut.read(context)?.label }
+    AsyncFunction("configureDictationShortcut") { promise: Promise ->
+      val activity = appContext.currentActivity
+      if (activity == null || activity.isFinishing || activity.isDestroyed || shortcutDialog != null) {
+        promise.reject("SHORTCUT", "Shortcut settings unavailable.", null)
+      } else {
+        shortcutDialog = ShortcutDialog.show(activity) { label ->
+          shortcutDialog = null
+          promise.resolve(label)
+        }
+      }
+    }.runOnQueue(Queues.MAIN)
     Function("getDictationMicrophone") { DictationMicrophone.get(context).wire }
     Function("setDictationMicrophone") { value: String -> DictationMicrophone.set(context, value) }
     Function("getUsbMicrophone") {

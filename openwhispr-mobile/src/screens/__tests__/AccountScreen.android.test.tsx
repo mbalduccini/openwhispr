@@ -49,8 +49,11 @@ const mockSetMicrophone = jest.fn();
 const mockTestMicrophone = jest.fn();
 const mockUsb = jest.fn();
 const mockCancelMic = jest.fn();
+const mockConfigureShortcut = jest.fn();
 jest.mock('../../../modules/android-dictation/src', () => ({
   AndroidDictation: {
+    getDictationShortcut: () => null,
+    configureDictationShortcut: () => mockConfigureShortcut(),
     getDictationMicrophone: () => 'phone',
     getUsbMicrophone: () => mockUsb(),
     setDictationMicrophone: (input: string) => mockSetMicrophone(input),
@@ -185,6 +188,26 @@ it('Go unlimited opens the paywall when no purchase is waiting', () => {
 it('says how many permissions are still off', () => {
   render(<SettingsScreen />);
   expect(screen.getByText('toTurnOn')).toBeTruthy();
+});
+
+it('lets the user save, replace and turn off a local dictation shortcut', async () => {
+  mockConfigureShortcut
+    .mockResolvedValueOnce('Ctrl + Alt + D')
+    .mockResolvedValueOnce('F8')
+    .mockResolvedValueOnce(null);
+  render(<SettingsScreen />);
+  expect(mockConfigureShortcut).not.toHaveBeenCalled();
+  expect(screen.queryByText('Ctrl + Alt + D')).toBeNull();
+  const change = () => act(async () => fireEvent.press(screen.getByText('dictationShortcut')));
+  await change();
+  expect(screen.getByText('Ctrl + Alt + D')).toBeTruthy();
+  expect(screen.getByText('shortcutNeedsAccess')).toBeTruthy();
+  await change();
+  expect(screen.getByText('F8')).toBeTruthy();
+  await change();
+  expect(screen.queryByText('F8')).toBeNull();
+  expect(screen.queryByText('shortcutNeedsAccess')).toBeNull();
+  expect(updateConfig).not.toHaveBeenCalled();
 });
 
 it('keeps mic choices local and only tests the input when asked', async () => {
